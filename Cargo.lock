@@ -151,6 +151,7 @@ name = "bobert"
 version = "0.3.1"
 dependencies = [
  "clap",
+ "futures",
  "iterate-text",
  "log",
  "oncelock",

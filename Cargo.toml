@@ -14,3 +14,4 @@ reqwest = { version = "0.12.28", features = ["socks"] }
 serde_json = "1.0.150"
 oncelock = "0.1.0-alpha.0"
 qbit = "0.2.3"
+futures = "0.3.34"
