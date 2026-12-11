@@ -4,6 +4,8 @@ use teloxide::types::ReplyMarkup;
 use reqwest::Proxy;
 use std::{env, process::Command};
 use std::sync::OnceLock;
+use futures::future::join_all;
+
 mod torrent;
 
 static USERS: OnceLock<Vec<i64>> = OnceLock::new();
@@ -11,7 +13,6 @@ static NICKNAMES: OnceLock<Vec<String>> = OnceLock::new();
 
 fn set_users() -> &'static Vec<i64> {
     USERS.get_or_init(|| {
-        // dotenv().ok();
         let raw = env::var("BOBERT_USERS").expect("BOBERT_USERS not set in environment");
         raw.split(',')
             .map(|s| s.trim().parse().expect("Invalid number in USERS"))
@@ -30,13 +31,9 @@ fn set_nicknames() -> &'static Vec<String> {
 }
 
 fn get_nickname(user_id: i64) -> &'static str {
-    // Получаем ссылку на вектор пользователей (ленивая инициализация)
     let users = set_users();
-    
-    // Ищем индекс пользователя
     if let Some(index) = users.iter().position(|&id| id == user_id) {
-        // Получаем вектор ников и берём элемент по индексу
-        &set_nicknames()[index]   // &String автоматически становится &str
+        &set_nicknames()[index]
     } else if user_id == 228 {
         "боберт"
     } else if user_id == 1488 {
@@ -301,17 +298,20 @@ fn manage_service(command: &str, service: &str) -> String {
 async fn inform(bot: &Bot, id: i64, infa: String) {
     log::info!("Отправляется текст: {}", infa);
     let message = format!("╔Оповещение от: {}\n{}", &get_nickname(id), infa);
-
-    for &user_id in set_users().iter() {
-        match bot
-            .send_message(ChatId(user_id), &message)
-            .parse_mode(teloxide::types::ParseMode::MarkdownV2)
-            .await
-        {
-            Ok(_) => log::info!("Отправлено {} (Ник: {})", user_id, &get_nickname(user_id)),
-            Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &get_nickname(user_id), e),
+    let tasks = set_users().iter().map(|&user_id| {
+        let message = message.clone();
+        async move {
+            match bot
+                .send_message(ChatId(user_id), &message)
+                .parse_mode(teloxide::types::ParseMode::MarkdownV2)
+                .await
+            {
+                Ok(_) => log::info!("Отправлено {} (Ник: {})", user_id, &get_nickname(user_id)),
+                Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &get_nickname(user_id), e),
+            }
         }
-    }
+    });
+    join_all(tasks).await;
 }
 
 // ежедневный репорт состояния хоста
