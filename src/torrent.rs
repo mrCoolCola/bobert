@@ -3,6 +3,7 @@ use qbit::parameters::{AddTorrentType, AddTorrentBuilder};
 
 pub async fn add_magnet(magnet_url: &str) -> Result<(), Box<dyn std::error::Error>> {
     // если у боберта включен qbittorrentIntegration, аутентификация для локалхоста выключается
+    // ^^^ я забыл что у меня reverse-proxy
     let user = "";
     let pass = "";
     let url = "http://127.0.0.1:8080";

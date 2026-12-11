@@ -352,19 +352,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if command == "qbit_done".to_string() {
         let name = &std::env::args().nth(2).expect("no name given");
         let formatted = format!(
-            "Загрузка торрента завершена.\n```\n{}\n```",
-            name
+            "Загрузка торрента завершена \n{}",
+            // that function does everything: escapes, does the ``` thing
+            teloxide::utils::markdown::code_block(name)
         );
-        let escaped = teloxide::utils::markdown::escape(&formatted);
-        inform(&bot, 228, escaped).await;
+        inform(&bot, 228, formatted).await;
     } else if command == "qbit_started".to_string() {
         let name = &std::env::args().nth(2).expect("no name given");
         let formatted = format!(
-            "Начата загрузка торрента.\n```\n{}\n```",
-            name
+            "Начата загрузка торрента \n{}",
+            teloxide::utils::markdown::code_block(name)
         );
-        let escaped = teloxide::utils::markdown::escape(&formatted);
-        inform(&bot, 228, escaped).await;
+        inform(&bot, 228, formatted).await;
     } else {
         log::info!("Запускаем бота...");
         inform(&bot, 228, "Бот запущен".to_string()).await;
