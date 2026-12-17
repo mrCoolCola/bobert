@@ -368,6 +368,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         log::info!("Запускаем бота...");
         inform(&bot, 228, "Бот запущен".to_string()).await;
         teloxide::repl(bot, |bot: Bot, msg: Message| async move {
+            // telegram account ID
             let user_id = msg.chat.id.0;
             
             // Проверяем, есть ли пользователь в списке разрешенных
@@ -376,7 +377,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     log::info!("Пользователь {} написал: {}", user_id, text);
                     match text {
                         "/start" => {
-                            bot.send_message(msg.chat.id, "бебебе")
+                            let hello = format!("Добро пожаловать, {}!",  &get_nickname(user_id) ); 
+                            bot.send_message(msg.chat.id, hello)
                                 .reply_markup(get_keyboard())
                                 .await?;
                         }
@@ -414,13 +416,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         let _ = torrent::add_magnet(&magnet).await; // silence the warning
                                     }
                                     _ => {
-                                        println!("_");
                                         bot.delete_message(msg.chat.id, msg.id).await?;
                                         inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;
                                     } // всё что не комманда то глобальное сообщение
                                 }
                             } else {
-                                println!("else");
                                 bot.delete_message(msg.chat.id, msg.id).await?;
                                 inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;                
                             }
