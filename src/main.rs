@@ -306,7 +306,7 @@ async fn inform(bot: &Bot, id: i64, infa: String) {
                 .parse_mode(teloxide::types::ParseMode::MarkdownV2)
                 .await
             {
-                Ok(_) => log::info!("Отправлено {} (Ник: {})", user_id, &get_nickname(user_id)),
+                Ok(_) => log::debug!("Отправлено {} (Ник: {})", user_id, &get_nickname(user_id)),
                 Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &get_nickname(user_id), e),
             }
         }
@@ -374,7 +374,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Проверяем, есть ли пользователь в списке разрешенных
             if set_users().contains(&user_id) {
                 if let Some(text) = msg.text() {
-                    log::info!("Пользователь {} написал: {}", user_id, text);
+                    log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &get_nickname(user_id), text);
                     match text {
                         "/start" => {
                             let hello = format!("Добро пожаловать, {}!",  &get_nickname(user_id) ); 
