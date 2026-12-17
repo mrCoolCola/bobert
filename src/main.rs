@@ -30,8 +30,7 @@ fn set_nicknames() -> &'static Vec<String> {
     })
 }
 
-fn get_nickname(user_id: i64) -> &'static str {
-    let users = set_users();
+fn get_nickname(users: Vec<i64>, user_id: i64) -> &'static str {
     if let Some(index) = users.iter().position(|&id| id == user_id) {
         &set_nicknames()[index]
     } else if user_id == 228 {
@@ -295,19 +294,20 @@ fn manage_service(command: &str, service: &str) -> String {
     }
 }
 
-async fn inform(bot: &Bot, id: i64, infa: String) {
+async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: String) {
     log::info!("Отправляется текст: {}", infa);
-    let message = format!("╔Оповещение от: {}\n{}", &get_nickname(id), infa);
-    let tasks = set_users().iter().map(|&user_id| {
+    let message = format!("╔Оповещение от: {}\n{}", &get_nickname(users.clone(), id), infa);
+    let tasks = users.iter().map(|&user_id| {
         let message = message.clone();
+        let users = users.clone();
         async move {
             match bot
                 .send_message(ChatId(user_id), &message)
                 .parse_mode(teloxide::types::ParseMode::MarkdownV2)
                 .await
             {
-                Ok(_) => log::debug!("Отправлено {} (Ник: {})", user_id, &get_nickname(user_id)),
-                Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &get_nickname(user_id), e),
+                Ok(_) => log::debug!("Отправлено {} (Ник: {})", user_id, &get_nickname(users, user_id)),
+                Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &get_nickname(users, user_id), e),
             }
         }
     });
@@ -336,8 +336,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .expect("BOBERT_TOKEN must be set in environment to run the bot.");
     let bot = teloxide::Bot::with_client(token, client);
     let command = std::env::args().nth(1).expect("no command given");
+    let users = set_users();
 
-    log::debug!("Айди: {:?}", set_users());
+    log::debug!("Айди: {:?}", users);
     log::debug!("Ники: {:?}", set_nicknames());
 
     match command.as_str()  {
@@ -346,11 +347,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let escaped = teloxide::utils::markdown::escape(text);
             log::debug!("text: {:#?}", text);
             log::debug!("escaped: {:#?}", escaped);
-            inform(&bot, 228, escaped.to_string()).await;
+            inform(&bot, users.to_vec(), 228, escaped.to_string()).await;
         }
         "report" => {
             let mesage = teloxide::utils::markdown::escape(&daily_report());
-            inform(&bot, 1488, mesage).await;
+            inform(&bot, users.to_vec(), 1488, mesage).await;
         }
         "qbit_done" => {
             let name = &std::env::args().nth(2).expect("no name given");
@@ -359,7 +360,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // that function does everything: escapes, does the ``` thing
                 teloxide::utils::markdown::code_block(name)
             );
-            inform(&bot, 228, formatted).await;
+            inform(&bot, users.to_vec(), 228, formatted).await;
         }
         "qbit_started" => {
             let name = &std::env::args().nth(2).expect("no name given");
@@ -367,22 +368,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Начата загрузка торрента \n{}",
                 teloxide::utils::markdown::code_block(name)
             );
-            inform(&bot, 228, formatted).await;
+            inform(&bot, users.to_vec(), 228, formatted).await;
         }
         _ => {
             log::info!("Запускаем бота...");
-            inform(&bot, 228, "Бот запущен".to_string()).await;
-            teloxide::repl(bot, |bot: Bot, msg: Message| async move {
+            inform(&bot, users.to_vec(), 228, "Бот запущен".to_string()).await;
+            teloxide::repl(bot, move |bot: Bot, msg: Message| async move {
                 // telegram account ID
                 let user_id = msg.chat.id.0;
                 
                 // Проверяем, есть ли пользователь в списке разрешенных
-                if set_users().contains(&user_id) {
+                if users.contains(&user_id) {
                     if let Some(text) = msg.text() {
-                        log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &get_nickname(user_id), text);
+                        log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &get_nickname(users.to_vec(), user_id), text);
                         match text {
                             "/start" => {
-                                let hello = format!("Добро пожаловать, {}!",  &get_nickname(user_id) ); 
+                                let hello = format!("Добро пожаловать, {}!",  &get_nickname(users.to_vec(), user_id) ); 
                                 bot.send_message(msg.chat.id, hello)
                                     .reply_markup(get_keyboard())
                                     .await?;
@@ -416,18 +417,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                             let magnet = parts[1];
                                             log::info!("Пользователь {} (Ник: {}) добавил магнитку {}", 
                                                 user_id, 
-                                                &get_nickname(user_id), 
+                                                &get_nickname(users.to_vec(), user_id), 
                                                 magnet);
                                             let _ = torrent::add_magnet(&magnet).await; // silence the warning
                                         }
                                         _ => {
                                             bot.delete_message(msg.chat.id, msg.id).await?;
-                                            inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;
+                                            inform(&bot, users.to_vec(), user_id, teloxide::utils::markdown::escape(text)).await;
                                         } // всё что не комманда то глобальное сообщение
                                     }
                                 } else {
                                     bot.delete_message(msg.chat.id, msg.id).await?;
-                                    inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;                
+                                    inform(&bot, users.to_vec(), user_id, teloxide::utils::markdown::escape(text)).await;                
                                 }
                             }
                         }
