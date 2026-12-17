@@ -1,6 +1,8 @@
 use teloxide::prelude::*;
 use teloxide::types::KeyboardButton;
 use teloxide::types::ReplyMarkup;
+use teloxide::types::InputFile;
+use teloxide::types::FileId;
 use reqwest::Proxy;
 use std::{env, process::Command};
 use std::sync::OnceLock;
@@ -294,9 +296,16 @@ fn manage_service(command: &str, service: &str) -> String {
     }
 }
 
-async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: String) {
-    log::info!("Отправляется текст: {}", infa);
-    let message = format!("╔Оповещение от: {}\n{}", &get_nickname(users.clone(), id), infa);
+enum Infa<'a> {
+    Text(&'a String),
+    Stick(&'a FileId),
+    Img(&'a FileId),
+    Gif(&'a FileId),
+    Vid(&'a FileId),
+}
+
+async fn send_text(bot: &Bot, users: Vec<i64>, message: String) {
+    log::info!("Отправляется текст: {}", message);
     let tasks = users.iter().map(|&user_id| {
         let message = message.clone();
         let users = users.clone();
@@ -312,6 +321,32 @@ async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: String) {
         }
     });
     join_all(tasks).await;
+}
+
+async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: Infa<'_>) {
+    match infa {
+        Infa::Text(text) => {
+            let message = format!("╔Оповещение от: {}\n{}", &get_nickname(users.clone(), id), text);
+            send_text(bot, users.clone(), message).await;
+        },
+        Infa::Stick(sticker) => {
+            log::info!("Отправляется стикер с айди {}", sticker);
+            let message = format!("╔Стикер от: {}", &get_nickname(users.clone(), id));
+            send_text(bot, users.clone(), message).await;
+            let tasks = users.iter().map(|&user_id| {
+                let sticker = sticker.clone();
+                let users = users.clone();
+                async move {
+                    match bot.send_sticker(ChatId(user_id), InputFile::file_id(sticker)).await {
+                        Ok(_) => log::debug!("Отправлен стикер {} (Ник: {})", user_id, &get_nickname(users, user_id)),
+                        Err(e) => log::error!("Не отправлен стикер {} (Ник: {}): {}", user_id, &get_nickname(users, user_id), e),
+                    }
+                }
+            });
+            join_all(tasks).await;
+        },
+        Infa::Img(_) | Infa::Gif(_) | Infa::Vid(_) => todo!(),
+    };
 }
 
 // ежедневный репорт состояния хоста
@@ -347,11 +382,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let escaped = teloxide::utils::markdown::escape(text);
             log::debug!("text: {:#?}", text);
             log::debug!("escaped: {:#?}", escaped);
-            inform(&bot, users.to_vec(), 228, escaped.to_string()).await;
+            inform(&bot, users.to_vec(), 228, Infa::Text(&escaped.to_string())).await;
         }
         "report" => {
             let mesage = teloxide::utils::markdown::escape(&daily_report());
-            inform(&bot, users.to_vec(), 1488, mesage).await;
+            // Ненавижу, но менять не буду))
+            inform(&bot, users.to_vec(), 1488, Infa::Text(&mesage)).await;
         }
         "qbit_done" => {
             let name = &std::env::args().nth(2).expect("no name given");
@@ -360,7 +396,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // that function does everything: escapes, does the ``` thing
                 teloxide::utils::markdown::code_block(name)
             );
-            inform(&bot, users.to_vec(), 228, formatted).await;
+            inform(&bot, users.to_vec(), 228, Infa::Text(&formatted)).await;
         }
         "qbit_started" => {
             let name = &std::env::args().nth(2).expect("no name given");
@@ -368,11 +404,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Начата загрузка торрента \n{}",
                 teloxide::utils::markdown::code_block(name)
             );
-            inform(&bot, users.to_vec(), 228, formatted).await;
+            inform(&bot, users.to_vec(), 228, Infa::Text(&formatted)).await;
         }
         _ => {
             log::info!("Запускаем бота...");
-            inform(&bot, users.to_vec(), 228, "Бот запущен".to_string()).await;
+            inform(&bot, users.to_vec(), 228, Infa::Text(&"Бот запущен".to_string())).await;
             teloxide::repl(bot, move |bot: Bot, msg: Message| async move {
                 // telegram account ID
                 let user_id = msg.chat.id.0;
@@ -423,16 +459,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         }
                                         _ => {
                                             bot.delete_message(msg.chat.id, msg.id).await?;
-                                            inform(&bot, users.to_vec(), user_id, teloxide::utils::markdown::escape(text)).await;
+                                            inform(&bot, users.to_vec(), user_id, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
                                         } // всё что не комманда то глобальное сообщение
                                     }
                                 } else {
                                     bot.delete_message(msg.chat.id, msg.id).await?;
-                                    inform(&bot, users.to_vec(), user_id, teloxide::utils::markdown::escape(text)).await;                
+                                    inform(&bot, users.to_vec(), user_id, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
                                 }
                             }
                         }
                     }
+                    else if let Some(sticker) = msg.sticker() {
+                        log::info!("Пользователь {} (Ник: {}) Отправил стикер {}", 
+                            user_id, &get_nickname(users.to_vec(), user_id), &sticker.file.id
+                        );
+                        bot.delete_message(msg.chat.id, msg.id).await?;
+                        inform(&bot, users.to_vec(), user_id, Infa::Stick(&sticker.file.id)).await;
+                    };
                     Ok(())
                 } else {
                     bot.send_message(msg.chat.id, "⛔️ Извини, но у тебя нет доступа к этому боту.").await?;
