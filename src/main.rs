@@ -340,100 +340,106 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     log::debug!("Айди: {:?}", set_users());
     log::debug!("Ники: {:?}", set_nicknames());
 
-    if command == "msg".to_string() {
-        let text = &std::env::args().nth(2).expect("no text given");
-        let escaped = teloxide::utils::markdown::escape(text);
-        log::debug!("text: {:#?}", text);
-        log::debug!("escaped: {:#?}", escaped);
-        inform(&bot, 228, escaped.to_string()).await;
-    } else if command == "report".to_string() {
-        let mesage = teloxide::utils::markdown::escape(&daily_report());
-        inform(&bot, 1488, mesage).await;
-    } else if command == "qbit_done".to_string() {
-        let name = &std::env::args().nth(2).expect("no name given");
-        let formatted = format!(
-            "Загрузка торрента завершена \n{}",
-            // that function does everything: escapes, does the ``` thing
-            teloxide::utils::markdown::code_block(name)
-        );
-        inform(&bot, 228, formatted).await;
-    } else if command == "qbit_started".to_string() {
-        let name = &std::env::args().nth(2).expect("no name given");
-        let formatted = format!(
-            "Начата загрузка торрента \n{}",
-            teloxide::utils::markdown::code_block(name)
-        );
-        inform(&bot, 228, formatted).await;
-    } else {
-        log::info!("Запускаем бота...");
-        inform(&bot, 228, "Бот запущен".to_string()).await;
-        teloxide::repl(bot, |bot: Bot, msg: Message| async move {
-            // telegram account ID
-            let user_id = msg.chat.id.0;
-            
-            // Проверяем, есть ли пользователь в списке разрешенных
-            if set_users().contains(&user_id) {
-                if let Some(text) = msg.text() {
-                    log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &get_nickname(user_id), text);
-                    match text {
-                        "/start" => {
-                            let hello = format!("Добро пожаловать, {}!",  &get_nickname(user_id) ); 
-                            bot.send_message(msg.chat.id, hello)
-                                .reply_markup(get_keyboard())
-                                .await?;
-                        }
-                        "🔌 Статус питания" => { bot.send_message(msg.chat.id, get_power_status()).await?; }
-                        "🎮 Статус сервера" => { bot.send_message(msg.chat.id, get_server_status()).await?; }
-                        "🎛 Сервисы" => { bot.send_message(msg.chat.id, get_services_status()).await?; }
-                        "🔥 Температуры" => { bot.send_message(msg.chat.id, get_temperatures()).await?; }
-                        "🌐 Сеть" => { bot.send_message(msg.chat.id, get_network_status()).await?; }
-                        _ => {
-                            // commands with multiple parts
-                            let parts: Vec<&str> = text.split_whitespace().collect();
-                            if parts.len() >= 2 {
-                                match parts[0] {
-                                    "/run" => {
-                                        let service = parts[1];
-                                        let result = manage_service("run", service);
-                                        bot.send_message(msg.chat.id, result).await?;
+    match command.as_str()  {
+        "msg" => {
+            let text = &std::env::args().nth(2).expect("no text given");
+            let escaped = teloxide::utils::markdown::escape(text);
+            log::debug!("text: {:#?}", text);
+            log::debug!("escaped: {:#?}", escaped);
+            inform(&bot, 228, escaped.to_string()).await;
+        }
+        "report" => {
+            let mesage = teloxide::utils::markdown::escape(&daily_report());
+            inform(&bot, 1488, mesage).await;
+        }
+        "qbit_done" => {
+            let name = &std::env::args().nth(2).expect("no name given");
+            let formatted = format!(
+                "Загрузка торрента завершена \n{}",
+                // that function does everything: escapes, does the ``` thing
+                teloxide::utils::markdown::code_block(name)
+            );
+            inform(&bot, 228, formatted).await;
+        }
+        "qbit_started" => {
+            let name = &std::env::args().nth(2).expect("no name given");
+            let formatted = format!(
+                "Начата загрузка торрента \n{}",
+                teloxide::utils::markdown::code_block(name)
+            );
+            inform(&bot, 228, formatted).await;
+        }
+        _ => {
+            log::info!("Запускаем бота...");
+            inform(&bot, 228, "Бот запущен".to_string()).await;
+            teloxide::repl(bot, |bot: Bot, msg: Message| async move {
+                // telegram account ID
+                let user_id = msg.chat.id.0;
+                
+                // Проверяем, есть ли пользователь в списке разрешенных
+                if set_users().contains(&user_id) {
+                    if let Some(text) = msg.text() {
+                        log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &get_nickname(user_id), text);
+                        match text {
+                            "/start" => {
+                                let hello = format!("Добро пожаловать, {}!",  &get_nickname(user_id) ); 
+                                bot.send_message(msg.chat.id, hello)
+                                    .reply_markup(get_keyboard())
+                                    .await?;
+                            }
+                            "🔌 Статус питания" => { bot.send_message(msg.chat.id, get_power_status()).await?; }
+                            "🎮 Статус сервера" => { bot.send_message(msg.chat.id, get_server_status()).await?; }
+                            "🎛 Сервисы" => { bot.send_message(msg.chat.id, get_services_status()).await?; }
+                            "🔥 Температуры" => { bot.send_message(msg.chat.id, get_temperatures()).await?; }
+                            "🌐 Сеть" => { bot.send_message(msg.chat.id, get_network_status()).await?; }
+                            _ => {
+                                // commands with multiple parts
+                                let parts: Vec<&str> = text.split_whitespace().collect();
+                                if parts.len() >= 2 {
+                                    match parts[0] {
+                                        "/run" => {
+                                            let service = parts[1];
+                                            let result = manage_service("run", service);
+                                            bot.send_message(msg.chat.id, result).await?;
+                                        }
+                                        "/stop" => {
+                                            let service = parts[1];
+                                            let result = manage_service("stop", service);
+                                            bot.send_message(msg.chat.id, result).await?;
+                                        }
+                                        "/restart" => {
+                                            let service = parts[1];
+                                            let result = manage_service("restart", service);
+                                            bot.send_message(msg.chat.id, result).await?;
+                                        }
+                                        "/magnet" => {
+                                            let magnet = parts[1];
+                                            log::info!("Пользователь {} (Ник: {}) добавил магнитку {}", 
+                                                user_id, 
+                                                &get_nickname(user_id), 
+                                                magnet);
+                                            let _ = torrent::add_magnet(&magnet).await; // silence the warning
+                                        }
+                                        _ => {
+                                            bot.delete_message(msg.chat.id, msg.id).await?;
+                                            inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;
+                                        } // всё что не комманда то глобальное сообщение
                                     }
-                                    "/stop" => {
-                                        let service = parts[1];
-                                        let result = manage_service("stop", service);
-                                        bot.send_message(msg.chat.id, result).await?;
-                                    }
-                                    "/restart" => {
-                                        let service = parts[1];
-                                        let result = manage_service("restart", service);
-                                        bot.send_message(msg.chat.id, result).await?;
-                                    }
-                                    "/magnet" => {
-                                        let magnet = parts[1];
-                                        log::info!("Пользователь {} (Ник: {}) добавил магнитку {}", 
-                                            user_id, 
-                                            &get_nickname(user_id), 
-                                            magnet);
-                                        let _ = torrent::add_magnet(&magnet).await; // silence the warning
-                                    }
-                                    _ => {
-                                        bot.delete_message(msg.chat.id, msg.id).await?;
-                                        inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;
-                                    } // всё что не комманда то глобальное сообщение
+                                } else {
+                                    bot.delete_message(msg.chat.id, msg.id).await?;
+                                    inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;                
                                 }
-                            } else {
-                                bot.delete_message(msg.chat.id, msg.id).await?;
-                                inform(&bot, user_id, teloxide::utils::markdown::escape(text)).await;                
                             }
                         }
                     }
+                    Ok(())
+                } else {
+                    bot.send_message(msg.chat.id, "⛔️ Извини, но у тебя нет доступа к этому боту.").await?;
+                    Ok(())
                 }
-                Ok(())
-            } else {
-                bot.send_message(msg.chat.id, "⛔️ Извини, но у тебя нет доступа к этому боту.").await?;
-                Ok(())
-            }
-        })
-        .await;
+            })
+            .await;
+        }
     }
     Ok(())
 }
