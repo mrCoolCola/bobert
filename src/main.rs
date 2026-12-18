@@ -345,7 +345,24 @@ async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: Infa<'_>) {
             });
             join_all(tasks).await;
         },
-        Infa::Img(_) | Infa::Gif(_) | Infa::Vid(_) => todo!(),
+        Infa::Img(image) =>{
+            log::info!("Отправляется изображение с айди {}", image);
+            let message = format!("╔Изображение от: {}", &get_nickname(users.clone(), id));
+            send_text(bot, users.clone(), message).await;
+            let tasks = users.iter().map(|&user_id| {
+                let image = image.clone();
+                let users = users.clone();
+                async move {
+                    match bot.send_photo(ChatId(user_id), InputFile::file_id(image)).await {
+                        Ok(_) => log::debug!("Отправлено изображение {} (Ник Грошев: {})", user_id, &get_nickname(users, user_id)),
+                        Err(e) => log::debug!("Не отправлено изображение {} (Ник: {}): {}", user_id, &get_nickname(users, user_id), e),
+                    }
+                }
+            });
+            join_all(tasks).await;
+        },
+
+        Infa::Gif(_) | Infa::Vid(_) => todo!(),
     };
 }
 
@@ -475,6 +492,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         );
                         bot.delete_message(msg.chat.id, msg.id).await?;
                         inform(&bot, users.to_vec(), user_id, Infa::Stick(&sticker.file.id)).await;
+                    }
+                    else if let Some(image) = msg.photo() {
+                        log::info!("Пользователь {} (Ник: {}) Отправил фото {}", 
+                            user_id, &get_nickname(users.to_vec(), user_id), &image[0].file.id
+                        );
+                        bot.delete_message(msg.chat.id, msg.id).await?;
+                        inform(&bot, users.to_vec(), user_id, Infa::Img(&image[0].file.id)).await;
                     };
                     Ok(())
                 } else {
