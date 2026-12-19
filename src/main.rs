@@ -6,6 +6,7 @@ use teloxide::types::FileId;
 use reqwest::Proxy;
 use std::{env, process::Command};
 use std::sync::OnceLock;
+use std::fs;
 use futures::future::join_all;
 
 mod torrent;
@@ -114,11 +115,10 @@ fn get_server_status() -> String {
             let lines: Vec<&str> = output_str.lines().collect();
             if lines.len() >= 2 {
                 let parts: Vec<&str> = lines[1].split_whitespace().collect();
-                if parts.len() >= 4 {
+                if parts.len() >= 3 {
                     let total = parts[1];
-                    let available = parts[3];
-                    let used_gb = parts[2];
-                    format!("{} / {} ({} доступно)", used_gb, total, available)
+                    let used  = parts[2];
+                    format!("{} / {}", used, total)
                 } else {
                     "Ошибка".to_string()
                 }
@@ -129,23 +129,18 @@ fn get_server_status() -> String {
         .unwrap_or_else(|_| "Ошибка".to_string());
     
     // Получаем загрузку CPU
-    let cpu_load = Command::new("top")
-        .arg("-bn1")
-        .output()
-        .map(|output| {
-            let output_str = String::from_utf8_lossy(&output.stdout);
-            for line in output_str.lines() {
-                if line.contains("%Cpu(s)") {
-                    let parts: Vec<&str> = line.split(',').collect();
-                    if parts.len() >= 4 {
-                        return format!("{}%", parts[0].trim().trim_start_matches("%Cpu(s):").trim());
-                    }
+    let cpu_load = fs::read_to_string("/proc/loadavg")
+        .map(|s| {
+            let mut it = s.split_whitespace();
+            match (it.next(), it.next(), it.next()) {
+                (Some(l1), Some(l5), Some(l15)) => {
+                    format!("load: {} {} {}", l1, l5, l15)
                 }
+                _ => "Ошибка".to_string(),
             }
-            "Ошибка".to_string()
         })
         .unwrap_or_else(|_| "Ошибка".to_string());
-    
+        
     // Получаем аптайм
     let uptime = Command::new("uptime")
         // .arg("-p")
