@@ -18,10 +18,14 @@ jobs:
       uses: actions/checkout@v7.0.1
     - name: Build
       if: github.ref_type != 'tag'
-      run: cargo build --verbose
+      run: |
+        cargo build --verbose
+        cargo test --verbose
     - name: Build for release
       if: github.ref_type == 'tag'
-      run: cargo build --verbose --release
+      run: |
+        cargo build --verbose --release
+        cargo test --verbose
     - name: Package tarball
       if: github.ref_type == 'tag'
       run: |
