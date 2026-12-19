@@ -10,6 +10,11 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
+  nixConfig = {
+    extra-substituters = [ "https://bobert.cachix.org" ];
+    extra-trusted-public-keys = [ "bobert.cachix.org-1:Vs/q71W6DEdeFkBweov1LNz9CHqJOoi8jLhqkmruxRo=" ];
+  };
+
   outputs = { self, nixpkgs, rust-overlay, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system:
       let
