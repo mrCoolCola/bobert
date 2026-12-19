@@ -11,8 +11,15 @@
   };
 
   nixConfig = {
+    stalled-download-timeout = 15;
+    filetransfer-retry-attempts = 3;
+    substituters = [
+      "https://mirror.yandex.ru/nixos" # russian cache.nixos.org mirror
+      "https://cache.nixos.org"
+    ];
     extra-substituters = [ "https://bobert.cachix.org" ];
     extra-trusted-public-keys = [ "bobert.cachix.org-1:Vs/q71W6DEdeFkBweov1LNz9CHqJOoi8jLhqkmruxRo=" ];
+    fallback = true; # build from source if cache is unavailable
   };
 
   outputs = { self, nixpkgs, rust-overlay, flake-utils }:
