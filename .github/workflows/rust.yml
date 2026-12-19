@@ -1,10 +1,6 @@
 name: Rust
 on: 
-  push:
-    paths:
-      - src/**
-      - Cargo.toml
-      - ".github/workflows/rust.yml"
+  push
 env:
   CARGO_TERM_COLOR: always
 
