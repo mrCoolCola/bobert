@@ -16,16 +16,14 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
+    - name: Test
+      run: cargo test --verbose
     - name: Build
       if: github.ref_type != 'tag'
-      run: |
-        cargo build --verbose
-        cargo test --verbose
+      run: cargo build --verbose
     - name: Build for release
       if: github.ref_type == 'tag'
-      run: |
-        cargo build --verbose --release
-        cargo test --verbose
+      run: cargo build --verbose --release
     - name: Package tarball
       if: github.ref_type == 'tag'
       run: |
