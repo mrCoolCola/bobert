@@ -16,6 +16,13 @@ It can:
   
 Access is restricted by Telegram ID whitelist.
 
+| Screenshot | Feature |
+| --- | --- |
+| <img src="screenshots/systemd_units_status.jpg" alt="systemd units" width="250"> | SystemD unit status |
+| <img src="screenshots/server_status.jpg" alt="server status" width="250"> | CPU & RAM status,<br>uptime and free space |
+| <img src="screenshots/power_status.jpg" alt="power status" width="250"> | Power status |
+| <img src="screenshots/message_broadcasting.jpg" alt="message broadcasting" width="250"> | User message broadcasting |
+
 ## Installation
 ### <img alt="Logo" src="https://github.com/mrCoolCola/mrCoolCola/raw/main/assets/nixos-original.svg" style="height:1em;width:1em;"> NixOS
 #### Flake
