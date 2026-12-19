@@ -1,5 +1,5 @@
 {
-  description = "Flake for my Rust telegram bot - Bobert.";
+  description = "Flake for a Rust telegram bot - Bobert.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
