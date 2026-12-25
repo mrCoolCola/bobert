@@ -74,17 +74,17 @@ enum Infa<'a> {
 
 async fn send_text(bot: &Bot, users: Vec<i64>, message: String) {
     log::info!("Отправляется текст: {}", message);
-    let tasks = users.iter().map(|&user_id| {
+    let tasks = users.iter().map(|&uid| {
         let message = message.clone();
         let users = users.clone();
         async move {
             match bot
-                .send_message(ChatId(user_id), &message)
+                .send_message(ChatId(uid), &message)
                 .parse_mode(teloxide::types::ParseMode::MarkdownV2)
                 .await
             {
-                Ok(_) => log::debug!("Отправлено {} (Ник: {})", user_id, &users::get_nickname(users, user_id)),
-                Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", user_id, &users::get_nickname(users, user_id), e),
+                Ok(_) => log::debug!("Отправлено {} (Ник: {})", uid, &users::get_nickname(users, uid)),
+                Err(e) => log::error!("Не отправлено {} (Ник: {}): {}", uid, &users::get_nickname(users, uid), e),
             }
         }
     });
@@ -101,13 +101,13 @@ async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: Infa<'_>) {
             log::info!("Отправляется стикер с айди {}", sticker);
             let message = format!("╔Стикер от: {}", &users::get_nickname(users.clone(), id));
             send_text(bot, users.clone(), message).await;
-            let tasks = users.iter().map(|&user_id| {
+            let tasks = users.iter().map(|&uid| {
                 let sticker = sticker.clone();
                 let users = users.clone();
                 async move {
-                    match bot.send_sticker(ChatId(user_id), InputFile::file_id(sticker)).await {
-                        Ok(_) => log::debug!("Отправлен стикер {} (Ник: {})", user_id, &users::get_nickname(users, user_id)),
-                        Err(e) => log::error!("Не отправлен стикер {} (Ник: {}): {}", user_id, &users::get_nickname(users, user_id), e),
+                    match bot.send_sticker(ChatId(uid), InputFile::file_id(sticker)).await {
+                        Ok(_) => log::debug!("Отправлен стикер {} (Ник: {})", uid, &users::get_nickname(users, uid)),
+                        Err(e) => log::error!("Не отправлен стикер {} (Ник: {}): {}", uid, &users::get_nickname(users, uid), e),
                     }
                 }
             });
@@ -117,13 +117,13 @@ async fn inform(bot: &Bot, users: Vec<i64>, id: i64, infa: Infa<'_>) {
             log::info!("Отправляется изображение с айди {}", image);
             let message = format!("╔Изображение от: {}", &users::get_nickname(users.clone(), id));
             send_text(bot, users.clone(), message).await;
-            let tasks = users.iter().map(|&user_id| {
+            let tasks = users.iter().map(|&uid| {
                 let image = image.clone();
                 let users = users.clone();
                 async move {
-                    match bot.send_photo(ChatId(user_id), InputFile::file_id(image)).await {
-                        Ok(_) => log::debug!("Отправлено изображение {} (Ник Грошев: {})", user_id, &users::get_nickname(users, user_id)),
-                        Err(e) => log::debug!("Не отправлено изображение {} (Ник: {}): {}", user_id, &users::get_nickname(users, user_id), e),
+                    match bot.send_photo(ChatId(uid), InputFile::file_id(image)).await {
+                        Ok(_) => log::debug!("Отправлено изображение {} (Ник Грошев: {})", uid, &users::get_nickname(users, uid)),
+                        Err(e) => log::debug!("Не отправлено изображение {} (Ник: {}): {}", uid, &users::get_nickname(users, uid), e),
                     }
                 }
             });
@@ -196,74 +196,65 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             inform(&bot, users.to_vec(), 228, Infa::Text(&"Бот запущен".to_string())).await;
             teloxide::repl(bot, move |bot: Bot, msg: Message| async move {
                 // telegram account ID
-                let user_id = msg.chat.id.0;
+                let uid = msg.chat.id.0;
                 
                 // Проверяем, есть ли пользователь в списке разрешенных
-                if users.contains(&user_id) {
+                if users.contains(&uid) {
                     if let Some(text) = msg.text() {
-                        log::info!("Пользователь {} (Ник: {}) написал: {}", user_id, &users::get_nickname(users.to_vec(), user_id), text);
+                        log::info!("Пользователь {} (Ник: {}) написал: {}", uid, &users::get_nickname(users.to_vec(), uid), text);
                         match text {
                             "/start" => {
-                                let hello = format!("Добро пожаловать, {}!",  &users::get_nickname(users.to_vec(), user_id) ); 
+                                let hello = format!("Добро пожаловать, {}!",  &users::get_nickname(users.to_vec(), uid) ); 
                                 bot.send_message(msg.chat.id, hello)
                                     .reply_markup(get_keyboard())
                                     .await?;
                             }
                             "🔌 Статус питания" => { bot.send_message(msg.chat.id, stats::get_power_status()).await?; }
                             "🎮 Статус сервера" => { bot.send_message(msg.chat.id, stats::get_server_status()).await?; }
-                            "🎛 Сервисы" => { bot.send_message(msg.chat.id, stats::get_services_status()).await?; }
-                            "🔥 Температуры" => { bot.send_message(msg.chat.id, stats::get_temperatures()).await?; }
-                            "🌐 Сеть" => { bot.send_message(msg.chat.id, stats::get_network_status()).await?; }
+                            "🎛 Сервисы"        => { bot.send_message(msg.chat.id, stats::get_services_status()).await?; }
+                            "🔥 Температуры"   => { bot.send_message(msg.chat.id, stats::get_temperatures()).await?; }
+                            "🌐 Сеть"          => { bot.send_message(msg.chat.id, stats::get_network_status()).await?; }
                             _ => {
                                 // commands with multiple parts
                                 let parts: Vec<&str> = text.split_whitespace().collect();
                                 if parts.len() >= 2 {
                                     match parts[0] {
-                                        "/run" => {
-                                            let result = manage_service("run", parts[1]);
-                                            bot.send_message(msg.chat.id, result).await?;
-                                        }
-                                        "/stop" => {
-                                            let result = manage_service("stop", parts[1]);
-                                            bot.send_message(msg.chat.id, result).await?;
-                                        }
-                                        "/restart" => {
-                                            let result = manage_service("restart", parts[1]);
-                                            bot.send_message(msg.chat.id, result).await?;
-                                        }
+                                        "/run" => { bot.send_message(msg.chat.id, manage_service("run", parts[1])).await?; }
+                                        "/stop" => { bot.send_message(msg.chat.id, manage_service("stop", parts[1])).await?; }
+                                        "/restart" => { bot.send_message(msg.chat.id, manage_service("restart", parts[1])).await?; }
                                         "/magnet" => {
                                             let magnet = parts[1];
                                             log::info!("Пользователь {} (Ник: {}) добавил магнитку {}", 
-                                                user_id, 
-                                                &users::get_nickname(users.to_vec(), user_id), 
+                                                uid, 
+                                                &users::get_nickname(users.to_vec(), uid), 
                                                 magnet);
                                             let _ = torrent::add_magnet(&magnet).await; // silence the warning
                                         }
                                         _ => {
                                             bot.delete_message(msg.chat.id, msg.id).await?;
-                                            inform(&bot, users.to_vec(), user_id, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
+                                            inform(&bot, users.to_vec(), uid, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
                                         } // всё что не комманда то глобальное сообщение
                                     }
                                 } else {
                                     bot.delete_message(msg.chat.id, msg.id).await?;
-                                    inform(&bot, users.to_vec(), user_id, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
+                                    inform(&bot, users.to_vec(), uid, Infa::Text(&teloxide::utils::markdown::escape(text))).await;
                                 }
                             }
                         }
                     }
                     else if let Some(sticker) = msg.sticker() {
                         log::info!("Пользователь {} (Ник: {}) Отправил стикер {}", 
-                            user_id, &users::get_nickname(users.to_vec(), user_id), &sticker.file.id
+                            uid, &users::get_nickname(users.to_vec(), uid), &sticker.file.id
                         );
                         bot.delete_message(msg.chat.id, msg.id).await?;
-                        inform(&bot, users.to_vec(), user_id, Infa::Stick(&sticker.file.id)).await;
+                        inform(&bot, users.to_vec(), uid, Infa::Stick(&sticker.file.id)).await;
                     }
                     else if let Some(image) = msg.photo() {
                         log::info!("Пользователь {} (Ник: {}) Отправил фото {}", 
-                            user_id, &users::get_nickname(users.to_vec(), user_id), &image[0].file.id
+                            uid, &users::get_nickname(users.to_vec(), uid), &image[0].file.id
                         );
                         bot.delete_message(msg.chat.id, msg.id).await?;
-                        inform(&bot, users.to_vec(), user_id, Infa::Img(&image[0].file.id)).await;
+                        inform(&bot, users.to_vec(), uid, Infa::Img(&image[0].file.id)).await;
                     };
                     Ok(())
                 } else {
