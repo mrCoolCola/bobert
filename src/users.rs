@@ -1,5 +1,6 @@
 use std::sync::OnceLock;
 use std::env;
+use std::collections::HashMap;
 
 pub static USERS: OnceLock<Vec<i64>> = OnceLock::new();
 pub static NICKNAMES: OnceLock<Vec<String>> = OnceLock::new();
@@ -24,13 +25,13 @@ pub fn set_nicknames() -> &'static Vec<String> {
 }
 
 pub fn get_nickname(users: Vec<i64>, user_id: i64) -> &'static str {
+    let subsystems_map: HashMap<i64, &'static str> = HashMap::from([
+        (228,  "Боберт"),
+        (1488, "Ежедневный отчёт"),
+    ]);
     if let Some(index) = users.iter().position(|&id| id == user_id) {
         &set_nicknames()[index]
-    } else if user_id == 228 {
-        "боберт"
-    } else if user_id == 1488 {
-        "ежедневный отчёт"
     } else {
-        "n/a"
-    }
+        subsystems_map.get(&user_id).map_or("N/A", |v| v)
+    }   
 }
